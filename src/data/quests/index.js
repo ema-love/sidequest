@@ -15,12 +15,12 @@ export const CATEGORIES = [
   { key: 'web', name: 'Web & App Building', icon: '💻', list: web },
   { key: 'uiux', name: 'UI/UX & Figma', icon: '📐', list: uiux },
   { key: 'branding', name: 'Branding & Ad Campaigns', icon: '🌸', list: branding },
-  { key: 'fashion', name: 'Fashion & Styling', icon: '👗', list: fashion },
-  { key: 'photo', name: 'Photography & Video', icon: '📸', list: photo },
-  { key: 'art', name: 'Art & Illustration', icon: '🎨', list: art },
-  { key: 'writing', name: 'Writing & Storytelling', icon: '✍️', list: writing },
-  { key: 'adventure', name: 'Real-World Adventures', icon: '🗺️', list: adventure },
-  { key: 'skill', name: 'Learn a New Skill', icon: '🧠', list: skill },
+  { key: 'fashion', name: 'Fashion × Design', icon: '👗', list: fashion },
+  { key: 'photo', name: 'Photo & Motion Design', icon: '🎬', list: photo },
+  { key: 'art', name: 'Pixel Art & Illustration', icon: '👾', list: art },
+  { key: 'writing', name: 'UX Writing & Storytelling', icon: '✍️', list: writing },
+  { key: 'adventure', name: 'Real-World UX', icon: '🗺️', list: adventure },
+  { key: 'skill', name: 'Client Briefs', icon: '💼', list: skill },
   { key: 'wildcard', name: 'Wildcard & Chaos', icon: '🎲', list: wildcard },
 ]
 
