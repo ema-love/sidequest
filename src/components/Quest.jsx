@@ -2,48 +2,48 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../App.jsx'
 import { store } from '../lib/store.js'
 import { sfx } from '../lib/sound.js'
-import { BASE_XP, levelInfo, questXp, streaks } from '../lib/game.js'
+import { BASE_XP, levelInfo, questXp, streaks, playerTitle } from '../lib/game.js'
 import { daysUntilGoal } from '../lib/dates.js'
 import { linkInfo, normaliseUrl } from '../lib/media.js'
 import { shareOrDownload } from '../lib/share.js'
 import { categoryIcon } from '../data/quests/index.js'
-import { Flame, PixelHeart } from './Pixel.jsx'
+import { Flame, PixelHeart, Pips } from './Pixel.jsx'
 import { Modal } from './Fx.jsx'
 
-const DIFF_CLASS = { Easy: 'easy', Medium: 'medium', 'Boss Level': 'boss' }
+export const RCLASS = { Easy: 'r-easy', Medium: 'r-medium', 'Boss Level': 'r-boss' }
 
 export const CategoryChip = ({ category }) => <span className="chip cat">{categoryIcon(category)} {category}</span>
 export const DifficultyChip = ({ difficulty }) => (
-  <span className={`chip diff ${DIFF_CLASS[difficulty]}`}>{difficulty === 'Boss Level' ? '☠ ' : ''}{difficulty}</span>
+  <span className={`chip diff ${RCLASS[difficulty]}`}><Pips difficulty={difficulty} size={2} /> {difficulty}</span>
 )
 export const StatusChip = ({ status }) => {
-  const map = { completed: ['done', '✔ Completed'], skipped: ['skip', '✖ Skipped'], in_progress: ['prog', '⏳ In progress'] }
+  const map = { completed: ['done', 'CLEARED'], skipped: ['skip', 'SKIPPED'], in_progress: ['prog', 'ACTIVE'] }
   const [cls, text] = map[status] || map.in_progress
-  return <span className={`chip status ${cls}`}>{text}</span>
+  return <span className={`stamp ${cls}`}>{text}</span>
 }
 
 export function Hud() {
   const { stats } = useApp()
   const pct = Math.round((stats.into / stats.span) * 100)
+  const segs = 20, filled = Math.round((pct / 100) * segs)
   return (
     <div className="hud">
-      <div className="hud-cell level">
-        <div className="hud-label">LV</div>
-        <div className="hud-value">{stats.level}</div>
+      <div className="hud-lv" title={`Level ${stats.level}`}>
+        <span className="lv-label">LV</span><span className="lv-num">{stats.level}</span>
       </div>
-      <div className="hud-cell xp">
-        <div className="hud-label">XP {stats.xp} · next in {stats.toNext}</div>
+      <div className="hud-main">
+        <div className="hud-title"><span className="grad-text">{playerTitle(stats.level)}</span><span className="hud-xp">{stats.xp} XP · {stats.toNext} to next</span></div>
         <div className="xpbar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Experience to next level">
-          <div className="xpfill" style={{ width: `${pct}%` }} />
+          {Array.from({ length: segs }, (_, i) => <i key={i} className={i < filled ? 'on' : ''} style={{ '--i': i }} />)}
         </div>
       </div>
-      <div className="hud-cell streak" title="Day streak">
+      <div className="hud-stat streak" title="Day streak">
         <Flame lit={stats.current > 0} size={3} />
-        <div><div className="hud-value">{stats.current}</div><div className="hud-label">day streak</div></div>
+        <div><b>{stats.current}</b><small>streak</small></div>
       </div>
-      <div className="hud-cell countdown" title="Days left until 31 December 2027">
+      <div className="hud-stat countdown" title="Days left until 31 December 2027">
         <PixelHeart size={3} />
-        <div><div className="hud-value">{daysUntilGoal()}</div><div className="hud-label">days to 31·12·27</div></div>
+        <div><b>{daysUntilGoal()}</b><small>days to 2028</small></div>
       </div>
     </div>
   )
@@ -159,7 +159,7 @@ export function CompleteModal({ row, open, onClose, editOnly = false, onSaved })
 
       <div className="modal-actions">
         <button className="btn ghost" onClick={onClose} disabled={!!busy}>Cancel</button>
-        <button className="btn yellow" onClick={save} disabled={!!busy}>{busy || (editOnly ? 'SAVE' : '★ CLAIM XP')}</button>
+        <button className="btn gold" onClick={save} disabled={!!busy}>{busy || (editOnly ? 'SAVE' : '★ CLAIM XP')}</button>
       </div>
     </Modal>
   )

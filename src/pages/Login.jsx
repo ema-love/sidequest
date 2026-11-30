@@ -3,6 +3,7 @@ import { useApp, go } from '../App.jsx'
 import { store } from '../lib/store.js'
 import { sfx } from '../lib/sound.js'
 import { PixelKey } from '../components/Pixel.jsx'
+import { Panel } from '../components/Fx.jsx'
 
 export default function Login() {
   const { user, isOwner } = useApp()
@@ -21,8 +22,8 @@ export default function Login() {
 
   return (
     <section className="page narrow">
-      <h1 className="page-title">PLAYER 1 LOGIN</h1>
-      <form className="pixel-box login" onSubmit={submit}>
+      <h1 className="page-title"><span className="grad-text">PLAYER 1</span></h1>
+      <Panel tone="gold" as="form" className="login" onSubmit={submit}>
         <div className="center"><PixelKey size={6} /></div>
         {user && !isOwner && store.mode === 'supabase' && (
           <p className="warn-text">You're signed in, but this account isn't the owner yet. Run the owner SQL from the README.</p>
@@ -30,7 +31,7 @@ export default function Login() {
         {store.mode === 'demo' ? (
           <>
             <p>Demo mode: no password needed. Your quests are saved in this browser until you connect Supabase.</p>
-            <button className="btn yellow big" disabled={busy}>▶ PRESS START</button>
+            <button className="btn mega gold" disabled={busy}>▶ PRESS START</button>
           </>
         ) : (
           <>
@@ -39,11 +40,11 @@ export default function Login() {
             <label className="field-label" htmlFor="pw">Password</label>
             <input id="pw" className="pixel-input" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
             {err && <p className="warn-text">✖ {err}</p>}
-            <button className="btn yellow big" disabled={busy}>{busy ? 'LOADING…' : '▶ PRESS START'}</button>
+            <button className="btn mega gold" disabled={busy}>{busy ? 'LOADING…' : '▶ PRESS START'}</button>
           </>
         )}
         <p className="muted small center">Visitors don't need to log in — <a href="#/collection">browse the collection</a>.</p>
-      </form>
+      </Panel>
     </section>
   )
 }

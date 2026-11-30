@@ -58,3 +58,7 @@ export function pickQuest(rows, rand = Math.random) {
   const choices = fresh.length ? fresh : pool
   return { quest: choices[Math.floor(rand() * choices.length)], cycle: nextCycle }
 }
+
+const TITLES = [[1, 'Rookie Dreamer'], [3, 'Pixel Wanderer'], [6, 'Figma Sorceress'], [10, 'Chaos Artisan'], [15, 'Quest Virtuoso'], [20, 'Legend in Pink'], [30, 'Main Character']]
+export const playerTitle = level => TITLES.filter(([l]) => level >= l).pop()[1]
+export const nextTitleLevel = level => (TITLES.find(([l]) => l > level) || [null])[0]

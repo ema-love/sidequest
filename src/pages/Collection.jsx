@@ -6,9 +6,10 @@ import { monthKey, prettyDate, prettyMonth } from '../lib/dates.js'
 import { coverOf, linkInfo } from '../lib/media.js'
 import { monthlyRecap } from '../lib/share.js'
 import { CATEGORIES, DIFFICULTY_ORDER, categoryIcon } from '../data/quests/index.js'
-import { Flame, PixelStar } from '../components/Pixel.jsx'
-import { Modal } from '../components/Fx.jsx'
-import { CategoryChip, DifficultyChip, CompleteModal, ImageModal } from '../components/Quest.jsx'
+import { Flame, PixelStar, Crown, Pips, RARITY, NavIcon } from '../components/Pixel.jsx'
+import { Modal, Panel, useTilt } from '../components/Fx.jsx'
+import { CategoryChip, DifficultyChip, CompleteModal, ImageModal, RCLASS } from '../components/Quest.jsx'
+import { playerTitle } from '../lib/game.js'
 
 export const publicLink = () => `${window.location.origin}${window.location.pathname}#/collection`
 
@@ -25,23 +26,62 @@ function Cover({ row, big }) {
   )
 }
 
-function StatsHeader({ stats }) {
-  const items = [
-    ['Quests done', stats.completed],
-    ['Streak', <span key="s" className="inline-flame"><Flame size={2} lit={stats.current > 0} /> {stats.current}</span>],
-    ['Longest', stats.longest],
-    ['Level', stats.level],
-    ['Fave', stats.favouriteCategory === '—' ? '—' : `${categoryIcon(stats.favouriteCategory)} ${stats.favouriteCategory}`],
-  ]
+function PlayerCard({ stats, isOwner }) {
+  const pct = Math.round((stats.into / stats.span) * 100)
   return (
-    <div className="stats">
-      {items.map(([label, value], i) => (
-        <div key={label} className={`stat pixel-box thin c${i}`}>
-          <div className="stat-value">{value}</div>
-          <div className="stat-label">{label}</div>
+    <Panel tone="gold" className="player-card">
+      <div className="pc-emblem">
+        <NavIcon name="trophy" size={6} />
+        <div className="pc-lv"><small>LV</small>{stats.level}</div>
+      </div>
+      <div className="pc-main">
+        <div className="pc-name">EMA <span className="pc-title grad-text">{playerTitle(stats.level)}</span></div>
+        <div className="pc-xp"><div className="pc-xpfill" style={{ width: `${pct}%` }} /><span>{stats.xp} XP</span></div>
+        <div className="pc-stats">
+          <div><b>{stats.completed}</b><small>quests cleared</small></div>
+          <div><b className="inline-flame"><Flame size={2} lit={stats.current > 0} />{stats.current}</b><small>day streak</small></div>
+          <div><b>{stats.longest}</b><small>best streak</small></div>
+          <div className="fave"><b>{stats.favouriteCategory === '—' ? '—' : categoryIcon(stats.favouriteCategory)}</b><small>{stats.favouriteCategory === '—' ? 'fave category' : stats.favouriteCategory}</small></div>
         </div>
-      ))}
-    </div>
+      </div>
+      {!isOwner && <div className="pc-visitor">VIEWING AS GUEST ✦</div>}
+    </Panel>
+  )
+}
+
+function TrophyCard({ r, no, isOwner, onOpen, onFav }) {
+  const tilt = useTilt(14)
+  const media = (r.media || []).filter(m => m.kind !== 'link')
+  return (
+    <article ref={tilt} className={`tcard ${RCLASS[r.difficulty]} ${r.favourite ? 'fav' : ''}`} tabIndex={0}
+      onClick={onOpen} onKeyDown={e => e.key === 'Enter' && onOpen()}>
+      <div className="tcard-aura" />
+      <div className="tcard-body">
+        <div className="tcard-head">
+          <span className="tc-no">#{String(no).padStart(3, '0')}</span>
+          <span className="tc-cat">{categoryIcon(r.category)}</span>
+          <span className="tc-date">{prettyDate(r.reveal_date)}</span>
+        </div>
+        <div className="tcard-art">
+          <Cover row={r} />
+          {media.length > 1 && <span className="count-badge">+{media.length - 1}</span>}
+        </div>
+        <h3 className="tcard-title">{r.title}</h3>
+        <div className="tcard-foot">
+          <Pips difficulty={r.difficulty} size={2} />
+          <span className="tc-rarity">{RARITY[r.difficulty].label}</span>
+          <span className="tc-xp">{r.xp} XP</span>
+        </div>
+      </div>
+      <div className="holo" />
+      {r.favourite && <div className="fav-ribbon"><Crown size={2} /> PINNED</div>}
+      {(isOwner || r.favourite) && (
+        <button className={`fav-btn ${r.favourite ? 'on' : ''}`} onClick={onFav} disabled={!isOwner}
+          aria-label={r.favourite ? 'Unpin favourite' : 'Mark as favourite'}>
+          <PixelStar size={3} on={r.favourite} />
+        </button>
+      )}
+    </article>
   )
 }
 
@@ -68,6 +108,7 @@ export default function Collection({ openId }) {
       .sort((a, b) => (a.favourite !== b.favourite ? (a.favourite ? -1 : 1) : a.reveal_date < b.reveal_date ? 1 : -1))
   }, [completed, q, cat, diff, month])
 
+  const cardNo = useMemo(() => new Map([...completed].sort((a, b) => (a.reveal_date < b.reveal_date ? -1 : 1)).map((r, i) => [r.id, i + 1])), [completed])
   const open = openId ? completed.find(r => r.id === openId) : null
   const close = () => go('/collection')
 
@@ -100,11 +141,11 @@ export default function Collection({ openId }) {
 
   return (
     <section className="page">
-      <h1 className="page-title">{isOwner ? 'MY COLLECTION' : "EMA'S COLLECTION"}</h1>
-      <p className="subline">{isOwner ? 'Your trophy room of finished quests.' : 'A trophy room of daily creative side quests.'}</p>
-      <StatsHeader stats={stats} />
+      <h1 className="page-title"><span className="grad-text">{isOwner ? 'MY COLLECTION' : "EMA'S COLLECTION"}</span></h1>
+      <p className="subline">{isOwner ? 'Your trophy hall. Every card is something you made.' : 'A trophy hall of daily design side quests. Every card is a finished project.'}</p>
+      <PlayerCard stats={stats} isOwner={isOwner} />
 
-      <div className="toolbar pixel-box thin">
+      <Panel tone="violet" className="toolbar">
         <input className="pixel-input search" type="search" placeholder="🔍 Search quests & notes…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
         <div className="filters">
           <select className="pixel-input" value={cat} onChange={e => setCat(e.target.value)} aria-label="Filter by category">
@@ -125,40 +166,24 @@ export default function Collection({ openId }) {
           {isOwner && <button className="btn small pink" disabled={!months.length}
             onClick={() => { sfx.click(); setRecapMonth(month || months[0]); setRecapOpen('pick') }}>▦ MONTHLY RECAP</button>}
         </div>
-      </div>
+      </Panel>
 
       {loading && !rows.length ? <div className="loading-block big">LOADING<span className="dots" /></div>
         : list.length === 0 ? (
-          <div className="pixel-box empty">
+          <Panel tone="violet" className="empty">
             <p>{completed.length ? 'No quests match those filters.' : 'The trophy room is empty… for now.'}</p>
-            {isOwner && !completed.length && <a className="btn yellow" href="#/">START TODAY'S QUEST</a>}
-          </div>
+            {isOwner && !completed.length && <a className="btn gold" href="#/">START TODAY'S QUEST</a>}
+          </Panel>
         ) : (
           <div className="grid">
-            {list.map((r, i) => (
-              <article key={r.id} className={`card c${i % 3} ${r.favourite ? 'fav' : ''}`} tabIndex={0}
-                onClick={() => { sfx.click(); go(`/collection/${r.id}`) }}
-                onKeyDown={e => e.key === 'Enter' && go(`/collection/${r.id}`)}>
-                <div className="card-cover"><Cover row={r} />
-                  {(r.media || []).filter(m => m.kind !== 'link').length > 1 && <span className="count-badge">+{r.media.filter(m => m.kind !== 'link').length - 1}</span>}
-                </div>
-                <button className={`fav-btn ${r.favourite ? 'on' : ''}`} onClick={e => toggleFav(r, e)} disabled={!isOwner}
-                  aria-label={r.favourite ? 'Unpin favourite' : 'Mark as favourite'} title={isOwner ? 'Favourite' : ''}
-                  style={!isOwner && !r.favourite ? { display: 'none' } : undefined}>
-                  <PixelStar size={3} on={r.favourite} />
-                </button>
-                <div className="card-body">
-                  <div className="card-date">{prettyDate(r.reveal_date)}</div>
-                  <h3 className="card-title">{r.title}</h3>
-                  <div className="chips"><CategoryChip category={r.category} /><DifficultyChip difficulty={r.difficulty} /></div>
-                  {r.notes && <p className="card-notes">{r.notes}</p>}
-                </div>
-              </article>
+            {list.map(r => (
+              <TrophyCard key={r.id} r={r} no={cardNo.get(r.id)} isOwner={isOwner}
+                onOpen={() => { sfx.click(); go(`/collection/${r.id}`) }} onFav={e => toggleFav(r, e)} />
             ))}
           </div>
         )}
 
-      <Modal open={!!open} onClose={close} title={open ? prettyDate(open.reveal_date) : ''} wide>
+      <Modal open={!!open} onClose={close} title={open ? `TROPHY #${String(cardNo.get(open.id)).padStart(3, '0')} · ${prettyDate(open.reveal_date)}` : ''} wide>
         {open && (
           <div className="detail">
             <div className="detail-head">
@@ -166,7 +191,7 @@ export default function Collection({ openId }) {
               {isOwner && <button className={`fav-btn inline ${open.favourite ? 'on' : ''}`} onClick={e => toggleFav(open, e)} aria-label="Toggle favourite"><PixelStar size={4} on={open.favourite} /></button>}
             </div>
             <div className="chips"><CategoryChip category={open.category} /><DifficultyChip difficulty={open.difficulty} /><span className="chip xp">+{open.xp} XP</span></div>
-            {open.notes && <div className="detail-notes pixel-box thin"><div className="hook-label">✎ Notes</div><p>{open.notes}</p></div>}
+            {open.notes && <Panel tone="violet" className="detail-notes"><div className="hook-label">✎ NOTES</div><p>{open.notes}</p></Panel>}
             <div className="detail-media">
               {open.media.filter(m => m.kind !== 'link').map(m => (
                 <figure key={m.id} className="media-item">
@@ -189,7 +214,7 @@ export default function Collection({ openId }) {
               </ul>
             )}
             {open.hook && <p className="muted small">📣 “{open.hook}”</p>}
-            {isOwner && <div className="modal-actions"><button className="btn yellow" onClick={() => { sfx.click(); setAddMore(true) }}>＋ ADD MORE WORK / EDIT NOTES</button></div>}
+            {isOwner && <div className="modal-actions"><button className="btn gold" onClick={() => { sfx.click(); setAddMore(true) }}>＋ ADD MORE WORK / EDIT NOTES</button></div>}
           </div>
         )}
       </Modal>

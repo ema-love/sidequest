@@ -63,3 +63,25 @@ export const sfx = {
   error: play(() => tone(220, 0, 0.25, { slide: -120 })),
   save: play(() => { tone(784, 0, 0.06, { type: 'triangle' }); tone(1175, 0.06, 0.1, { type: 'triangle' }) }),
 }
+
+// ---- cinematic layer ----
+function sweep(from, to, start, dur, { type = 'sawtooth', vol = 0.05 } = {}) {
+  const a = ac(); if (!a) return
+  const t = a.currentTime + start
+  const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter()
+  o.type = type; f.type = 'lowpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(6000, t + dur)
+  o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur)
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05)
+  o.connect(f).connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.1)
+}
+Object.assign(sfx, {
+  riser: play(() => { sweep(90, 880, 0, 1.25, { vol: 0.05 }); sweep(180, 1760, 0.05, 1.2, { type: 'square', vol: 0.025 }); for (let i = 0; i < 10; i++) tone(200 + i * 60, i * 0.11, 0.06, { type: 'triangle', vol: 0.05 }) }),
+  boom: play(() => { noise(0, 0.9, 0.16); tone(70, 0, 0.6, { type: 'sine', vol: 0.35, slide: -40 }); tone(140, 0, 0.3, { type: 'square', vol: 0.06, slide: -90 }) }),
+  whoosh: play(() => { noise(0, 0.35, 0.05); sweep(300, 1200, 0, 0.3, { type: 'triangle', vol: 0.03 }) }),
+  legendary: play(() => {
+    ;[523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.05 + i * 0.09, 0.16, { vol: 0.06 }))
+    ;[1047, 1319, 1568].forEach(f => tone(f, 0.85, 0.9, { type: 'triangle', vol: 0.05 }))
+  }),
+  start: play(() => { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.06, 0.2, { type: 'square', vol: 0.05 })); tone(2093, 0.35, 0.5, { type: 'triangle', vol: 0.04 }) }),
+  hover: play(() => tone(1800, 0, 0.02, { vol: 0.015 })),
+})

@@ -3,23 +3,34 @@
 A pixel-art daily creative challenge app with a built-in portfolio.
 Open the treasure chest each morning, get one of **1,000 hand-written side quests**, make the thing, upload it, and collect XP. Everything you finish lands in a public trophy-room portfolio you can link from your Instagram bio.
 
-## What's inside
+## The look
+
+- **A living pixel world** sits behind every page. It's painted live on a low-res canvas: a ringed planet, a dithered sky, floating islands with blossom trees and waterfalls, auroras, fireflies, and a mirror sea that reflects all of it. It changes with the time of day:
+  - **Peach Soda** in the morning: a violet planet with gold rings over a peach sky
+  - **Electric Candy** in the afternoon: a hot-pink planet with lime rings over electric blue
+  - **Ultraviolet Hour** in the evening: a tangerine planet with mint rings, under chartreuse auroras
+- **The chest reveal is a movie moment.** Black letterbox bars slide in, the camera pushes in on the chest while stars streak into warp speed, and a riser builds. Then a white flash, a screen quake and a boom, followed by a rarity banner. The quest flies out as a **holographic trading card**, and the type colours its rarity: mint for Easy, electric blue/ultraviolet for Medium, gold/pink for Boss Level.
+- There's a **title screen** once per session (PRESS START), a floating **game hotbar** for navigation, glass panels with gem-studded frames, a sparkle cursor trail on desktop, and a cinematic **level-up** with new player titles.
+- The **Trophy Hall** shows every finished quest as a numbered holo trading card that tilts toward your cursor. The **Quest Journal** is a glowing timeline with CLEARED / SKIPPED / ACTIVE stamps.
+- Share graphics and the monthly recap are painted in the same world, so your Instagram matches the app.
 
 | Page | What it does |
 |---|---|
-| **Today's Quest** | Time-of-day greeting, glowing chest → **SURPRISE ME** → shake, confetti, typewriter dialogue box. Shows category, difficulty (Easy / Medium / Boss Level), an Instagram caption hook, a notes field, **Quest Complete** and **Share**. HUD with level, XP bar, 🔥 day streak, and the days left until 31 Dec 2027. |
-| **Quest Log** | Every quest you've revealed, with its date and status: completed, skipped, or in progress. You can still complete a skipped quest late. Only you can see it. |
-| **My Collection** | Gallery grid of finished quests, newest first, with ⭐ favourites pinned to the top. Stats header, search, and filters by category, difficulty or month. Clicking a card opens every image, video, link and note. Also has a **Public link** button and a **Monthly Recap** collage. |
+| **Today's Quest** | Greeting by time of day, HUD (level, player title, XP bar, 🔥 streak, days to 31 Dec 2027), the chest on its floating island, **SURPRISE ME**, the quest card with typewriter text, caption hook, field notes, **Quest Complete** and **Share**. |
+| **Quest Log** | Every quest you've revealed with its date and status (cleared, skipped or active). You can still complete a skipped quest late. Only you can see it. |
+| **My Collection** | Player card with stats, search, and filters by category, difficulty and month. ⭐ favourites are pinned to the top, and each card opens a full view. Also has a **Public link** and a **Monthly Recap**. |
 
-**Rules built in:** one quest per day, enforced by the database. Quests never repeat until all 1,000 are used, then a new cycle starts. The categories of the last three days are avoided, so consecutive days feel different.
-**XP:** Easy 50, Medium 100, Boss Level 250, plus a streak bonus of +5 per streak day (up to +50). Levels need 100, 300, 600, 1000… total XP.
-**Sound:** chiptune effects are synthesised live with WebAudio, so there are no audio files. Use the speaker button to mute.
-**Share graphics:** 1080×1080 quest cards and 1080×1350 monthly recaps, drawn in pixel style. On a phone they open the share sheet, so you can pick Instagram. On a computer they download as PNGs.
+**Rules built in:** one quest per day, enforced by the database. Quests never repeat until all 1,000 are used, and consecutive days avoid the same category.
+**XP:** Easy 50, Medium 100, Boss Level 250, plus a streak bonus. Player titles go Rookie Dreamer → Pixel Wanderer → Figma Sorceress → Chaos Artisan → Quest Virtuoso → Legend in Pink → Main Character.
+**Sound:** chiptune effects are synthesised live (risers, booms, fanfares), so there are no audio files. Use the speaker button to mute.
 
 ## The quest bank
 
-`src/data/quests/*.js` holds 10 categories × 100 quests: 35 Easy, 35 Medium and 30 Boss Level each, so 30% Boss overall. Every quest has its own caption hook. Run `npm run check:quests` to check the counts and catch duplicates.
-⚠️ Quest IDs come from each quest's position in its file. Don't reorder or delete lines once you're live, or saved quests will point to the wrong text. You can edit wording, though: each saved quest keeps its own copy of the text.
+1,000 hands-on **design projects**, never "learn X" exercises. Every one ends in a portfolio piece: a Figma file, a prototype, a build or a case study. There are 10 categories of 100 quests each (35 Easy, 35 Medium and 30 Boss Level, so 30% Boss), and each quest has its own caption hook:
+
+Web & App Building · UI/UX & Figma · Branding & Ad Campaigns · Fashion × Design · Photo & Motion Design · Pixel Art & Illustration · UX Writing & Storytelling · Real-World UX (go outside, then design from what you find) · Client Briefs (realistic briefs with constraints) · Wildcard & Chaos
+
+They live in `src/data/quests/*.js`. Run `npm run check:quests` to check the counts and catch duplicates. ⚠️ Quest IDs come from each quest's position in its file, so don't reorder or delete lines once you're live. Editing the wording is fine.
 
 ---
 
@@ -71,8 +82,8 @@ Vite + React, Supabase (Postgres, Auth, Storage), the Press Start 2P font, and h
 ```
 src/
   data/quests/     the 1,000 quests (10 files) + index.js
-  lib/             store.js (Supabase/demo), game.js (XP, streaks, picking), sound.js, share.js (canvas graphics), dates.js, media.js
-  components/      pixel sprites, effects (stars, confetti, typewriter, modal, level-up), quest widgets
+  lib/             scene.js (the living pixel world), store.js (Supabase/demo), game.js (XP, streaks, picking), sound.js, share.js (Instagram graphics), dates.js, media.js
+  components/      pixel sprites (chest, island, icons, gems), effects (world, cinema, intro, confetti, holo tilt, modal, level-up), quest widgets
   pages/           Today, QuestLog, Collection, Login
 supabase/schema.sql
 ```

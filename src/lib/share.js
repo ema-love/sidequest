@@ -1,48 +1,22 @@
-// Pixel-style Instagram graphics drawn on <canvas>.
+// Instagram graphics, painted in the same living pixel world as the app.
 import { prettyDate, prettyMonth } from './dates.js'
 import { categoryIcon } from '../data/quests/index.js'
 import { coverOf } from './media.js'
+import { paintSceneStill, timeOfDay } from './scene.js'
 
-const C = { night: '#1a0b2e', night2: '#2d1250', ink: '#0d0517', pink: '#ff4fa3', yellow: '#ffd84d', blue: '#2e8bff', white: '#ffffff', dim: '#b9a6d9' }
+const C = { ink: '#0a0418', pink: '#ff4fa3', gold: '#ffd84d', blue: '#2e8bff', white: '#ffffff', mint: '#4fffd2', lime: '#c6ff3d', uv: '#7b2cff', coral: '#ff7a59', dim: '#c5b4ea' }
 const FONT = '"Press Start 2P", monospace'
-const DIFF_COLOR = { Easy: '#2bb673', Medium: C.yellow, 'Boss Level': C.pink }
-
-async function ready() {
-  try { await document.fonts.load(`24px ${FONT}`) } catch { /* fallback font */ }
+const RAR = {
+  Easy: { r1: C.mint, r2: C.lime, label: 'EASY', gems: 1 },
+  Medium: { r1: C.blue, r2: C.uv, label: 'MEDIUM', gems: 2 },
+  'Boss Level': { r1: C.gold, r2: C.pink, label: 'BOSS LEVEL', gems: 3 },
 }
 
-function seeded(seed) {
-  let s = 0
-  for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
-}
-
-function sky(ctx, w, h, seed) {
-  const g = ctx.createLinearGradient(0, 0, 0, h)
-  g.addColorStop(0, C.ink); g.addColorStop(0.5, C.night); g.addColorStop(1, C.night2)
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
-  const rnd = seeded(seed)
-  for (let i = 0; i < 110; i++) {
-    const x = Math.floor(rnd() * w / 6) * 6, y = Math.floor(rnd() * h / 6) * 6
-    const big = rnd() > 0.85
-    ctx.fillStyle = [C.white, C.yellow, C.pink, C.blue][Math.floor(rnd() * 4)]
-    ctx.globalAlpha = 0.4 + rnd() * 0.6
-    if (big) { ctx.fillRect(x, y - 6, 6, 18); ctx.fillRect(x - 6, y, 18, 6) } else ctx.fillRect(x, y, 6, 6)
-  }
-  ctx.globalAlpha = 1
-}
-
-/** Chunky stepped pixel frame with a hard drop shadow. */
-function pixelBox(ctx, x, y, w, h, { fill = C.night, border = C.white, shadow = C.ink, px = 8 } = {}) {
-  ctx.fillStyle = shadow
-  ctx.fillRect(x + px * 2, y + px * 2, w, h)
-  ctx.fillStyle = border
-  ctx.fillRect(x + px, y, w - px * 2, h)
-  ctx.fillRect(x, y + px, w, h - px * 2)
-  ctx.fillStyle = fill
-  ctx.fillRect(x + px * 2, y + px, w - px * 4, h - px * 2)
-  ctx.fillRect(x + px, y + px * 2, w - px * 2, h - px * 4)
-}
+async function ready() { try { await document.fonts.load(`24px ${FONT}`) } catch { /* fallback */ } }
+const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
+const toBlob = canvas => new Promise(r => canvas.toBlob(r, 'image/png'))
+const emoji = (ctx, e, x, y, size) => { ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.fillText(e, x, y) }
+const plain = s => s.replace(/[\p{Extended_Pictographic}‍️]/gu, '').replace(/\s+/g, ' ').trim()
 
 function wrap(ctx, text, maxW) {
   const words = text.split(/\s+/), lines = []
@@ -55,71 +29,92 @@ function wrap(ctx, text, maxW) {
   return lines
 }
 
-function label(ctx, text, x, y, color, size = 22) {
-  ctx.font = `${size}px ${FONT}`
-  const w = ctx.measureText(text).width + 36, h = size + 30
-  pixelBox(ctx, x, y, w, h, { fill: color, border: C.ink, shadow: C.ink, px: 4 })
-  ctx.fillStyle = color === C.yellow ? C.ink : C.white
-  ctx.fillText(text, x + 18, y + h / 2 + size / 2 - 2)
-  return w
+/** Notched panel with rarity rings: r1 / ink / r2, plus a soft glow. */
+function card(ctx, x, y, w, h, r1, r2, n = 12) {
+  ctx.save()
+  ctx.shadowColor = r1; ctx.shadowBlur = 60
+  ctx.fillStyle = r1; notched(ctx, x, y, w, h, n); ctx.fill()
+  ctx.restore()
+  ctx.fillStyle = C.ink; notched(ctx, x + 8, y + 8, w - 16, h - 16, n); ctx.fill()
+  ctx.fillStyle = r2; notched(ctx, x + 16, y + 16, w - 32, h - 32, n); ctx.fill()
+  const g = ctx.createLinearGradient(0, y, 0, y + h)
+  g.addColorStop(0, '#24104f'); g.addColorStop(1, '#0a0418')
+  ctx.fillStyle = g; notched(ctx, x + 22, y + 22, w - 44, h - 44, n); ctx.fill()
 }
-
-// Emoji don't render in the pixel font, so draw them in the system emoji font.
-const emoji = (ctx, e, x, y, size) => { ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.fillText(e, x, y) }
-const plain = s => s.replace(/[\p{Extended_Pictographic}‍️]/gu, '').replace(/\s+/g, ' ').trim()
-
-const toBlob = canvas => new Promise(r => canvas.toBlob(r, 'image/png'))
+function notched(ctx, x, y, w, h, n) {
+  const s = n / 2
+  ctx.beginPath()
+  ctx.moveTo(x + n, y); ctx.lineTo(x + w - n, y); ctx.lineTo(x + w - n, y + s); ctx.lineTo(x + w - s, y + s); ctx.lineTo(x + w - s, y + n); ctx.lineTo(x + w, y + n)
+  ctx.lineTo(x + w, y + h - n); ctx.lineTo(x + w - s, y + h - n); ctx.lineTo(x + w - s, y + h - s); ctx.lineTo(x + w - n, y + h - s); ctx.lineTo(x + w - n, y + h)
+  ctx.lineTo(x + n, y + h); ctx.lineTo(x + n, y + h - s); ctx.lineTo(x + s, y + h - s); ctx.lineTo(x + s, y + h - n); ctx.lineTo(x, y + h - n)
+  ctx.lineTo(x, y + n); ctx.lineTo(x + s, y + n); ctx.lineTo(x + s, y + s); ctx.lineTo(x + n, y + s); ctx.closePath()
+}
+function gem(ctx, x, y, s, fill, dark) {
+  const p = [[2, 0], [3, 0], [4, 0], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5]]
+  for (const [px, py] of p) { ctx.fillStyle = py >= 3 && px >= 3 ? dark : px === 2 && py === 1 ? '#fff' : fill; ctx.fillRect(x + px * s, y + py * s, s, s) }
+}
+/** Big extruded gradient title. */
+function title(ctx, text, cx, y, size) {
+  ctx.font = `${size}px ${FONT}`
+  const w = ctx.measureText(text).width, x = cx - w / 2
+  ctx.fillStyle = C.ink; ctx.fillText(text, x, y + size * 0.28)
+  ctx.fillStyle = C.uv; ctx.fillText(text, x, y + size * 0.15)
+  const g = ctx.createLinearGradient(0, y - size, 0, y)
+  g.addColorStop(0, '#fff7d1'); g.addColorStop(0.4, C.gold); g.addColorStop(0.7, C.coral); g.addColorStop(1, C.pink)
+  ctx.fillStyle = g; ctx.fillText(text, x, y)
+}
+function centered(ctx, text, cx, y, color, size) {
+  ctx.font = `${size}px ${FONT}`
+  const w = ctx.measureText(text).width
+  ctx.fillStyle = C.ink; ctx.fillText(text, cx - w / 2 + 3, y + 3)
+  ctx.fillStyle = color; ctx.fillText(text, cx - w / 2, y)
+}
+function dimBand(ctx, y0, y1, a = 0.55) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1)
+  g.addColorStop(0, 'rgba(10,4,24,0)'); g.addColorStop(0.3, `rgba(10,4,24,${a})`); g.addColorStop(0.7, `rgba(10,4,24,${a})`); g.addColorStop(1, 'rgba(10,4,24,0)')
+  ctx.fillStyle = g; ctx.fillRect(0, y0, ctx.canvas.width, y1 - y0)
+}
 
 /** 1080×1080 card for today's quest. */
 export async function questCard(row) {
   await ready()
-  const S = 1080, cv = Object.assign(document.createElement('canvas'), { width: S, height: S })
-  const ctx = cv.getContext('2d')
+  const S = 1080, cv = mk(S, S), ctx = cv.getContext('2d')
+  paintSceneStill(cv, 216, 216, timeOfDay(), row.reveal_date)
   ctx.imageSmoothingEnabled = false
-  sky(ctx, S, S, row.reveal_date)
-  ctx.textBaseline = 'alphabetic'
+  const r = RAR[row.difficulty]
+  dimBand(ctx, 0, 230, 0.6)
+  title(ctx, "EMA'S SIDE QUESTS", S / 2, 120, 44)
+  centered(ctx, `TODAY'S SIDE QUEST · ${prettyDate(row.reveal_date)}`, S / 2, 182, C.mint, 20)
 
-  ctx.font = `40px ${FONT}`; ctx.fillStyle = C.ink
-  const title = "EMA'S SIDE QUESTS"
-  const tw = ctx.measureText(title).width
-  ctx.fillText(title, (S - tw) / 2 + 6, 126)
-  ctx.fillStyle = C.yellow; ctx.fillText(title, (S - tw) / 2, 120)
-  ctx.font = `22px ${FONT}`; ctx.fillStyle = C.dim
-  const sub = `TODAY'S SIDE QUEST · ${prettyDate(row.reveal_date)}`
-  ctx.fillText(sub, (S - ctx.measureText(sub).width) / 2, 172)
-
-  let x = 90
-  x += label(ctx, plain(row.category).toUpperCase(), x, 220, C.blue, 20) + 28
-  label(ctx, row.difficulty.toUpperCase(), x, 220, DIFF_COLOR[row.difficulty], 20)
-
-  // dialogue box
-  const bx = 70, by = 320, bw = S - 140, bh = 520
-  pixelBox(ctx, bx, by, bw, bh, { fill: C.night, border: C.white, px: 10 })
-  ctx.fillStyle = C.pink; ctx.fillRect(bx + 40, by - 10, 260, 46)
-  ctx.font = `20px ${FONT}`; ctx.fillStyle = C.white; ctx.fillText('QUEST GET!', bx + 62, by + 22)
-  emoji(ctx, categoryIcon(row.category), bx + bw - 120, by + 100, 64)
-
+  const x = 90, y = 240, w = S - 180, h = 620
+  card(ctx, x, y, w, h, r.r1, r.r2)
+  // top row
+  emoji(ctx, categoryIcon(row.category), x + 50, y + 92, 40)
+  ctx.font = `20px ${FONT}`; ctx.fillStyle = r.r1; ctx.fillText(plain(row.category).toUpperCase(), x + 110, y + 82)
+  // banner
+  const bg = ctx.createLinearGradient(x, 0, x + w, 0); bg.addColorStop(0, r.r1); bg.addColorStop(1, r.r2)
+  ctx.fillStyle = bg; ctx.fillRect(x + 22, y + 116, w - 44, 54)
+  ctx.font = `20px ${FONT}`; ctx.fillStyle = C.ink; ctx.fillText('QUEST GET!', x + 50, y + 153)
+  // quest text
   let size = 34, lines
-  do {
-    ctx.font = `${size}px ${FONT}`
-    lines = wrap(ctx, plain(row.title), bw - 140)
-    size -= 2
-  } while (lines.length * (size * 1.7) > bh - 150 && size > 18)
-  const lh = (size + 2) * 1.75
-  const ty = by + 60 + Math.max(60, (bh - 80 - lines.length * lh) / 2) + size
-  ctx.fillStyle = C.white
-  lines.forEach((l, i) => ctx.fillText(l, bx + 60, ty + i * lh))
-  ctx.fillStyle = C.yellow; ctx.fillText('▼', bx + bw - 90, by + bh - 50)
+  do { ctx.font = `${size}px ${FONT}`; lines = wrap(ctx, plain(row.title), w - 120); size -= 2 } while (lines.length * size * 1.8 > 300 && size > 18)
+  const lh = (size + 2) * 1.8
+  const ty = y + 200 + Math.max(0, (310 - lines.length * lh) / 2) + size
+  lines.forEach((l, i) => { ctx.fillStyle = C.ink; ctx.fillText(l, x + 60 + 3, ty + i * lh + 3); ctx.fillStyle = C.white; ctx.fillText(l, x + 60, ty + i * lh) })
+  // foot
+  ctx.fillStyle = 'rgba(255,255,255,.18)'
+  for (let k = x + 50; k < x + w - 50; k += 20) ctx.fillRect(k, y + h - 110, 10, 3)
+  for (let i = 0; i < 3; i++) gem(ctx, x + 56 + i * 44, y + h - 82, 5, i < r.gems ? r.r1 : '#3a2a5a', i < r.gems ? r.r2 : '#241640')
+  ctx.font = `20px ${FONT}`; ctx.fillStyle = r.r1; ctx.fillText(r.label, x + 210, y + h - 56)
+  ctx.fillStyle = C.gold; const xp = { Easy: 50, Medium: 100, 'Boss Level': 250 }[row.difficulty]
+  const xs = `+${xp} XP`; ctx.fillText(xs, x + w - 60 - ctx.measureText(xs).width, y + h - 56)
 
+  dimBand(ctx, 880, 1080, 0.65)
   if (row.hook) {
-    ctx.font = `20px ${FONT}`
-    const hl = wrap(ctx, `“${plain(row.hook)}”`, S - 200).slice(0, 2)
-    ctx.fillStyle = C.pink
-    hl.forEach((l, i) => ctx.fillText(l, (S - ctx.measureText(l).width) / 2, 920 + i * 38))
+    ctx.font = `22px ${FONT}`
+    wrap(ctx, `“${plain(row.hook)}”`, S - 180).slice(0, 2).forEach((l, i) => centered(ctx, l, S / 2, 940 + i * 40, C.white, 22))
   }
-  ctx.font = `18px ${FONT}`; ctx.fillStyle = C.dim
-  const foot = '▶ PRESS START ON YOUR OWN SIDE QUEST'
-  ctx.fillText(foot, (S - ctx.measureText(foot).width) / 2, 1030)
+  centered(ctx, '▶ PRESS START ON YOUR OWN SIDE QUEST', S / 2, 1040, C.lime, 16)
   return toBlob(cv)
 }
 
@@ -142,79 +137,50 @@ function videoFrame(src) {
     v.src = src
   })
 }
-
-/** Cover-fit + pixelate an image into a tile. */
-function drawPixelated(ctx, src, x, y, w, h, block = 6) {
+function drawCover(ctx, src, x, y, w, h) {
   const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height
-  const scale = Math.max(w / sw, h / sh)
-  const cw = w / scale, ch = h / scale
-  const small = Object.assign(document.createElement('canvas'), { width: Math.ceil(w / block), height: Math.ceil(h / block) })
-  const sctx = small.getContext('2d')
-  sctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, small.width, small.height)
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(small, 0, 0, small.width, small.height, x, y, w, h)
+  const scale = Math.max(w / sw, h / sh), cw = w / scale, ch = h / scale
+  ctx.imageSmoothingEnabled = true
+  ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h)
 }
 
-/** 1080×1350 collage of a month's completed quests. */
+/** 1080×1350 collage of a month's completed quests, as trading cards. */
 export async function monthlyRecap(monthKey, rows, statsLine) {
   await ready()
-  const W = 1080, H = 1350
-  const cv = Object.assign(document.createElement('canvas'), { width: W, height: H })
-  const ctx = cv.getContext('2d')
-  sky(ctx, W, H, monthKey)
+  const W = 1080, H = 1350, cv = mk(W, H), ctx = cv.getContext('2d')
+  paintSceneStill(cv, 216, 270, 'evening', monthKey)
+  dimBand(ctx, 0, 270, 0.65)
+  centered(ctx, 'MONTHLY RECAP', W / 2, 80, C.mint, 24)
+  title(ctx, prettyMonth(monthKey).toUpperCase(), W / 2, 168, 50)
+  centered(ctx, statsLine, W / 2, 228, C.white, 18)
 
-  ctx.font = `30px ${FONT}`; ctx.fillStyle = C.pink
-  const t1 = 'MONTHLY RECAP'
-  ctx.fillText(t1, (W - ctx.measureText(t1).width) / 2, 92)
-  ctx.font = `46px ${FONT}`
-  const t2 = prettyMonth(monthKey).toUpperCase()
-  ctx.fillStyle = C.ink; ctx.fillText(t2, (W - ctx.measureText(t2).width) / 2 + 6, 170)
-  ctx.fillStyle = C.yellow; ctx.fillText(t2, (W - ctx.measureText(t2).width) / 2, 164)
-  ctx.font = `18px ${FONT}`; ctx.fillStyle = C.white
-  ctx.fillText(statsLine, (W - ctx.measureText(statsLine).width) / 2, 218)
-
-  const items = rows.slice(0, 16)
-  const n = Math.max(items.length, 1)
+  const items = rows.slice(0, 16), n = Math.max(items.length, 1)
   const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
   const gridRows = Math.ceil(n / cols)
-  const top = 260, bottom = H - 110, gap = 26
+  const top = 270, bottom = H - 120, gap = 30
   const tile = Math.min((W - 120 - gap * (cols - 1)) / cols, (bottom - top - gap * (gridRows - 1)) / gridRows)
   const gx = (W - (tile * cols + gap * (cols - 1))) / 2
-
-  const sources = await Promise.all(items.map(async r => {
-    const c = coverOf(r)
-    if (!c) return null
-    return c.kind === 'image' ? loadImage(c.url) : videoFrame(c.url)
-  }))
+  const sources = await Promise.all(items.map(async r => { const c = coverOf(r); if (!c) return null; return c.kind === 'image' ? loadImage(c.url) : videoFrame(c.url) }))
 
   items.forEach((r, i) => {
     const x = gx + (i % cols) * (tile + gap), y = top + Math.floor(i / cols) * (tile + gap)
-    const border = [C.pink, C.yellow, C.blue][i % 3]
-    pixelBox(ctx, x, y, tile, tile, { fill: C.night2, border, px: 6 })
-    const ix = x + 12, iy = y + 12, is = tile - 24
+    const rr = RAR[r.difficulty]
+    card(ctx, x, y, tile, tile, rr.r1, rr.r2, Math.max(6, tile / 30))
+    const pad = Math.max(16, tile * 0.06), ix = x + pad, iy = y + pad, is = tile - pad * 2
     let drawn = false
-    if (sources[i]) { try { drawPixelated(ctx, sources[i], ix, iy, is, is, Math.max(3, Math.round(is / 90))); drawn = true } catch { /* tainted */ } }
-    if (!drawn) {
-      ctx.fillStyle = C.night; ctx.fillRect(ix, iy, is, is)
-      emoji(ctx, categoryIcon(r.category), ix + is / 2 - is * 0.18, iy + is / 2 + is * 0.12, is * 0.36)
-    }
-    // date tag
-    ctx.font = `${Math.min(24, Math.max(10, Math.round(tile / 18)))}px ${FONT}`
+    if (sources[i]) { try { drawCover(ctx, sources[i], ix, iy, is, is); drawn = true } catch { /* tainted */ } }
+    if (!drawn) emoji(ctx, categoryIcon(r.category), ix + is / 2 - is * 0.18, iy + is / 2 + is * 0.12, is * 0.36)
+    const fs = Math.min(22, Math.max(10, Math.round(tile / 18)))
+    ctx.font = `${fs}px ${FONT}`
     const d = prettyDate(r.reveal_date).split(' ').slice(0, 2).join(' ')
-    const dw = ctx.measureText(d).width + 16
-    const th = Math.min(44, tile / 9)
+    const dw = ctx.measureText(d).width + 18, th = fs + 16
     ctx.fillStyle = C.ink; ctx.fillRect(ix, iy + is - th, dw, th)
-    ctx.fillStyle = C.yellow; ctx.fillText(d, ix + 8, iy + is - th / 3.2)
-    if (r.favourite) emoji(ctx, '⭐', ix + is - tile / 7, iy + tile / 7, tile / 9)
+    ctx.fillStyle = rr.r1; ctx.fillText(d, ix + 9, iy + is - 8)
+    if (r.favourite) emoji(ctx, '⭐', ix + is - fs * 2.2, iy + fs * 2, fs * 1.6)
   })
-  if (!items.length) {
-    ctx.font = `22px ${FONT}`; ctx.fillStyle = C.white
-    const e = 'NO QUESTS COMPLETED YET'
-    ctx.fillText(e, (W - ctx.measureText(e).width) / 2, H / 2)
-  }
-  ctx.font = `18px ${FONT}`; ctx.fillStyle = C.dim
-  const foot = "EMA'S SIDE QUESTS ★ ONE QUEST A DAY"
-  ctx.fillText(foot, (W - ctx.measureText(foot).width) / 2, H - 48)
+  if (!items.length) centered(ctx, 'NO QUESTS CLEARED YET', W / 2, H / 2, C.white, 22)
+  dimBand(ctx, H - 120, H, 0.6)
+  centered(ctx, "EMA'S SIDE QUESTS ★ ONE QUEST A DAY", W / 2, H - 50, C.lime, 18)
   return toBlob(cv)
 }
 
